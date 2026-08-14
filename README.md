@@ -2,7 +2,7 @@
 
 **开发前「调查优先」助手插件**（[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)，简称 DSH）。
 
-让 agent 在动手改代码前，先做一次低成本的确定性调查——**但不硬拦**，避免"查不到就卡死"（因噎废食）。
+让 agent 在动手改代码前，先做一次低成本的确定性调查——但**不硬拦**，避免"查不到就卡死"（因噎废食）。
 
 ```
 未调查就想 write/edit/bash
@@ -22,21 +22,21 @@
 
 LLM 编程有三个真实顽疾，且互相叠加：
 
-| 顽疾 | 表现 | 真实例子 |
-|---|---|---|
-| **动手前靠猜** | 需求/API 没查清就 `write` | 以为「DeepSeek 只有 OpenAI 兼容 API、接 Claude Code 需要中间代理」，其实官方早已提供 Anthropic 端点 |
-| **边踩雷边改** | 连续失败不回头 | 报错后反复瞎试，GitHub issue 里早有 workaround |
-| **用过时知识** | 记忆里的版本已失效 | 按 `react@18` 的写法改 `react@19` 项目 |
+| 顽疾 | 表现 |
+|---|---|
+| **动手前靠猜** | 需求/API 没查清就 `write`，凭记忆而非事实改代码 |
+| **边踩雷边改** | 连续失败不回头，反复瞎试，忽略社区已知的 workaround |
+| **用过时知识** | 记忆里的版本/端点已失效，按旧写法改新项目 |
 
 **核心洞察**：一次便宜的查询，换掉一次昂贵的返工。
 
 ---
 
-## 设计理念（v2）
+## 设计理念
 
 > 把「查证」做成**优先尝试 + 无感引导 + 受阻提醒 + 全程留痕**，而不是极端的必要条件。
 
-**为什么不硬拦？** 现实中存在查证不可行的场景（如国内访问 GitHub 困难、内网无文档）。如果"查不到就终止开发"，就是因噎废食。所以默认**软引导**——提醒但不阻断，把选择权留给 agent 和用户。
+**为什么不硬拦？** 现实中存在查证不可行的场景（如内网环境、网络受限、无官方文档）。如果"查不到就终止开发"，就是因噎废食。所以默认**软引导**——提醒但不阻断，把选择权留给 agent 和用户。
 
 | 行为 | 说明 |
 |---|---|
@@ -113,17 +113,6 @@ dsh --profile web --dump-config | grep -A2 research-first
 
 ---
 
-## 实测效果
-
-在 `0.1.0-rc.6` 上验证通过：
-
-- **v1（block 档）**：未调查就 `bash` → 被 `deny`，收到 `Error: 请先做确定性调查…`。
-- **v2（remind 档）**：未调查就 `bash` → **放行**，同时注入软提醒「开发前优先调查：这个修改可能涉及版本差异…」。
-- **真实任务验证**：配置 Claude Code → DeepSeek 时，agent 主动带版本查证，发现官方已提供 Anthropic 端点，避免了按过时记忆安装不必要的代理。
-- **跨 session 稳定**：调查规范注入 systemPrompt 全局段，所有 session、所有 agent（含 subagent）都带此习惯。
-
----
-
 ## 实现原理
 
 挂在 DSH 官方扩展点，零私有机制：
@@ -133,7 +122,7 @@ dsh --profile web --dump-config | grep -A2 research-first
 - `agent/pre-step`（waterfall）：`step===1` 时重置调查标记
 - `systemPrompt.section`：注入调查规范
 
-**关键实现细节**：提醒消息是手写的 `UserMessage` 结构（`{ id, role:'user', content, source:{kind:'plugin',...} }`），用 Node 内置 `crypto.randomUUID()` 生成 id，**零 dsh 包 import**——因此能通过 symlink 直接加载，无需 pnpm 解析依赖（`dsh-llm` 的 `createUserMessage` 本质就是 `{...input, id: randomUUID()}`，运行时等价）。
+**关键实现细节**：提醒消息是手写的 `UserMessage` 结构（`{ id, role:'user', content, source:{kind:'plugin',...} }`），用 Node 内置 `crypto.randomUUID()` 生成 id，**零 dsh 包 import**——因此能通过 symlink 直接加载，无需 pnpm 解析依赖。
 
 ---
 
@@ -150,7 +139,6 @@ node test.mjs
 
 - `remind` 档的提醒是"注入会话的软提示"，不强制——模型仍可能忽略。要强制用 `block`。
 - "带版本查 / 先找官方途径"靠 systemPrompt 规范软引导，无法用规则硬保证（本质是模型的认知意愿）。
-- 未在真实 boot 会话里做端到端自动化测试（会占用端口/需 API key）；建议在 headless 下小范围验证。
 
 ---
 
