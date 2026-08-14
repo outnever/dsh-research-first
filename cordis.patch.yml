@@ -1,0 +1,24 @@
+# dsh-research-first 插件层：开发前「调查优先」助手。
+# 默认软引导（remind），不硬拦；需要硬约束时改 intensity: warn / block。
+- insert:
+    - id: research-first
+      name: 'dsh-research-first'
+      config:
+        intensity: remind
+        failureThreshold: 2
+        injectNorm: true
+        detectBlocked: true
+        investigationTools:
+          - read
+          - grep
+          - glob
+          - web_search
+          - read_image
+          - ask_user_question
+          - skill
+        mutationTools:
+          - write
+          - edit
+          - bash
+          - pwsh
+          - str_replace_editor
